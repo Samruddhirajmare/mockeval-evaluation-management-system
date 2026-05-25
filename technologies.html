@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockEval - Technologies & Rounds</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        .grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        .form-container { background: var(--bg-card); padding: 2rem; border-radius: var(--radius); border: 1px solid rgba(255,255,255,0.05); }
+        .form-title { margin-bottom: 1.5rem; color: var(--text-main); font-size: 1.25rem; }
+    </style>
+</head>
+<body>
+    <nav class="sidebar">
+        <h2>MockEval</h2>
+        <a href="dashboard.html" class="nav-link">📊 Dashboard</a>
+        <a href="batches.html" class="nav-link">📦 Batches</a>
+        <a href="technologies.html" class="nav-link active">💻 Technologies</a>
+        <a href="users.html" class="nav-link">👥 Users</a>
+        <a href="participants.html" class="nav-link">🎓 Participants</a>
+        <a href="assignments.html" class="nav-link">📋 Assignments</a>
+        <a href="reports.html" class="nav-link">📈 Reports</a>
+        <div style="flex:1"></div>
+        <a class="nav-link" onclick="logout()" style="cursor:pointer">🚪 Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h1>Technologies & Rounds</h1>
+                <p style="color:var(--text-muted); margin-top: 0.25rem;">Manage technologies and configure evaluation rounds</p>
+            </div>
+        </div>
+
+        <div class="grid-layout">
+            <!-- Add Technology -->
+            <div class="form-container">
+                <h2 class="form-title">Add Technology</h2>
+                <form id="createTechForm">
+                    <label>Technology Name</label>
+                    <input type="text" id="techName" placeholder="e.g. Java, Python" required>
+                    <button type="submit" class="btn btn-primary" style="width:100%">Add Technology</button>
+                </form>
+
+                <h3 style="margin-top:2rem; margin-bottom:1rem; font-size: 1.1rem; color:var(--text-muted);">Existing Technologies</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="techsTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Configure Rounds -->
+            <div class="form-container">
+                <h2 class="form-title">Configure Evaluation Rounds</h2>
+                <form id="configureRoundsForm">
+                    <label>Select Batch</label>
+                    <select id="roundBatchId" required></select>
+                    
+                    <label>Select Technology</label>
+                    <select id="roundTechId" required></select>
+
+                    <label>Number of Rounds</label>
+                    <input type="number" id="numRounds" min="1" max="10" placeholder="e.g. 3" required>
+                    
+                    <button type="submit" class="btn btn-primary" style="width:100%">Save Configuration</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+        checkAuth('Admin');
+
+        async function loadData() {
+            try {
+                const [techs, batches] = await Promise.all([
+                    apiGet('/technologies'),
+                    apiGet('/batches')
+                ]);
+
+                // Populate Techs Table
+                const tbody = document.getElementById('techsTableBody');
+                tbody.innerHTML = '';
+                if (techs.length === 0) tbody.innerHTML = '<tr><td colspan="2">No technologies found.</td></tr>';
+                techs.forEach(t => { tbody.innerHTML += `<tr><td>${t.id}</td><td>${t.name}</td></tr>`; });
+
+                // Populate Select Dropdowns
+                const batchSel = document.getElementById('roundBatchId');
+                batchSel.innerHTML = '<option value="">-- Select Batch --</option>';
+                batches.forEach(b => { batchSel.innerHTML += `<option value="${b.id}">${b.name}</option>`; });
+
+                const techSel = document.getElementById('roundTechId');
+                techSel.innerHTML = '<option value="">-- Select Technology --</option>';
+                techs.forEach(t => { techSel.innerHTML += `<option value="${t.id}">${t.name}</option>`; });
+            } catch (err) {
+                console.error("Failed to load data", err);
+            }
+        }
+
+        document.getElementById('createTechForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await apiPost('/technologies', { name: document.getElementById('techName').value });
+                alert("Technology added successfully");
+                document.getElementById('createTechForm').reset();
+                loadData();
+            } catch (err) {
+                alert("Error adding technology");
+                console.error(err);
+            }
+        });
+
+        document.getElementById('configureRoundsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                batch_id: parseInt(document.getElementById('roundBatchId').value),
+                technology_id: parseInt(document.getElementById('roundTechId').value),
+                num_rounds: parseInt(document.getElementById('numRounds').value)
+            };
+            try {
+                await apiPost('/rounds', payload);
+                alert("Rounds configured successfully");
+                document.getElementById('configureRoundsForm').reset();
+            } catch (err) {
+                alert("Error configuring rounds");
+                console.error(err);
+            }
+        });
+
+        loadData();
+    </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Mock Evaluation Platform - Register">
+    <title>MockEval - Register</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+        }
+        .login-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            width: 100%;
+        }
+        .login-logo {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6366f1, #a78bfa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+        .login-subtitle {
+            color: #94a3b8;
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+        .login-card {
+            animation: slideUp 0.5s ease-out;
+            width: 400px;
+            padding: 2.5rem;
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .login-card h2 {
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+        }
+        .login-card label {
+            color: #94a3b8;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .login-card .btn-primary {
+            width: 100%;
+            padding: 0.85rem;
+            font-size: 1rem;
+            margin-top: 0.5rem;
+        }
+        .error-message, .success-message {
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            display: none;
+            padding: 0.5rem;
+            border-radius: 4px;
+        }
+        .error-message { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .success-message { color: #10b981; background: rgba(16, 185, 129, 0.1); }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .decorative-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.15;
+            pointer-events: none;
+        }
+        .orb1 { width: 400px; height: 400px; background: #6366f1; top: -100px; right: -100px; }
+        .orb2 { width: 300px; height: 300px; background: #10b981; bottom: -50px; left: -50px; }
+        .link { color: var(--primary); font-size: 0.85rem; text-align: center; display: block; margin-top: 1.5rem; text-decoration: none; transition: 0.2s; }
+        .link:hover { color: #818cf8; }
+    </style>
+</head>
+<body>
+    <div class="decorative-orb orb1"></div>
+    <div class="decorative-orb orb2"></div>
+    <div class="login-wrapper">
+        <div class="login-logo">MockEval</div>
+        <div class="login-subtitle">Mock Evaluation Management Platform</div>
+        <div class="login-card">
+            <h2>Create Account</h2>
+            <div class="error-message" id="errorMsg"></div>
+            <div class="success-message" id="successMsg">Registration successful! Redirecting to login...</div>
+            <form id="registerForm">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" placeholder="John Doe" required>
+                
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="user@example.com" required>
+                
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Min 6 characters" required>
+                
+                <label for="role">Role</label>
+                <select id="role" required>
+                    <option value="Evaluator">Evaluator</option>
+                    <option value="Admin">Admin</option>
+                </select>
+                
+                <button type="submit" class="btn btn-primary">Sign Up</button>
+            </form>
+            <a href="index.html" class="link">Already have an account? Sign in here</a>
+        </div>
+    </div>
+
+    <script src="assets/js/api.js"></script>
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+            
+            const errorMsg = document.getElementById('errorMsg');
+            const successMsg = document.getElementById('successMsg');
+            errorMsg.style.display = 'none';
+            successMsg.style.display = 'none';
+
+            try {
+                // Post to /users endpoint directly to register account
+                const data = await apiPost('/users', { name, email, password, role });
+                if (data.message === 'User created successfully') {
+                    successMsg.style.display = 'block';
+                    document.getElementById('registerForm').reset();
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 2000);
+                } else {
+                    errorMsg.textContent = data.message || 'Registration failed';
+                    errorMsg.style.display = 'block';
+                }
+            } catch (err) {
+                errorMsg.textContent = 'Server error. Please ensure the backend is running.';
+                errorMsg.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

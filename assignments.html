@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockEval - Assignments</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        .form-container { background: var(--bg-card); padding: 2rem; border-radius: var(--radius); margin-bottom: 2rem; border: 1px solid rgba(255,255,255,0.05); }
+        .form-title { margin-bottom: 1.5rem; color: var(--text-main); font-size: 1.25rem; }
+    </style>
+</head>
+<body>
+    <nav class="sidebar">
+        <h2>MockEval</h2>
+        <a href="dashboard.html" class="nav-link">📊 Dashboard</a>
+        <a href="batches.html" class="nav-link">📦 Batches</a>
+        <a href="technologies.html" class="nav-link">💻 Technologies</a>
+        <a href="users.html" class="nav-link">👥 Users</a>
+        <a href="participants.html" class="nav-link">🎓 Participants</a>
+        <a href="assignments.html" class="nav-link active">📋 Assignments</a>
+        <a href="reports.html" class="nav-link">📈 Reports</a>
+        <div style="flex:1"></div>
+        <a class="nav-link" onclick="logout()" style="cursor:pointer">🚪 Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h1>Manage Assignments</h1>
+                <p style="color:var(--text-muted); margin-top: 0.25rem;">Assign participants to evaluators</p>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <h2 class="form-title">Create New Assignment</h2>
+            <form id="createAssignmentForm" style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 1rem; align-items: end;">
+                <div>
+                    <label>Evaluator</label>
+                    <select id="assignEvaluator" required style="margin-bottom:0"></select>
+                </div>
+                <div>
+                    <label>Participant</label>
+                    <select id="assignParticipant" required style="margin-bottom:0"></select>
+                </div>
+                <div>
+                    <label>Technology</label>
+                    <select id="assignTech" required style="margin-bottom:0"></select>
+                </div>
+                <div>
+                    <label>Round Number</label>
+                    <input type="number" id="assignRound" min="1" max="10" placeholder="e.g. 1" required style="margin-bottom:0">
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-bottom:0; height: 42px;">Assign</button>
+            </form>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Evaluator</th>
+                        <th>Participant</th>
+                        <th>Technology</th>
+                        <th>Round</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="assignmentsTableBody">
+                    <!-- Rows will be populated here -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+        checkAuth('Admin');
+
+        let globalParticipants = [];
+
+        async function loadFormData() {
+            try {
+                const [users, participants, techs] = await Promise.all([
+                    apiGet('/users'),
+                    apiGet('/participants'),
+                    apiGet('/technologies')
+                ]);
+
+                const evalSel = document.getElementById('assignEvaluator');
+                evalSel.innerHTML = '<option value="">-- Select Evaluator --</option>';
+                users.filter(u => u.role === 'Evaluator').forEach(u => {
+                    evalSel.innerHTML += `<option value="${u.id}">${u.name}</option>`;
+                });
+
+                globalParticipants = participants;
+
+                const partSel = document.getElementById('assignParticipant');
+                partSel.innerHTML = '<option value="">-- Select Participant --</option>';
+                participants.forEach(p => {
+                    partSel.innerHTML += `<option value="${p.id}">${p.name} (${p.tech_name || 'N/A'})</option>`;
+                });
+
+                const techSel = document.getElementById('assignTech');
+                techSel.innerHTML = '<option value="">-- Select Technology --</option>';
+                techs.forEach(t => { techSel.innerHTML += `<option value="${t.id}">${t.name}</option>`; });
+                
+                partSel.addEventListener('change', function() {
+                    const selectedId = parseInt(this.value);
+                    const participant = globalParticipants.find(p => p.id === selectedId);
+                    if (participant && participant.technology_id) {
+                        techSel.value = participant.technology_id;
+                        techSel.disabled = true;
+                    } else {
+                        techSel.value = '';
+                        techSel.disabled = false;
+                    }
+                });
+
+            } catch (err) {
+                console.error("Failed to load formData", err);
+            }
+        }
+
+        async function loadAssignments() {
+            try {
+                const assignments = await apiGet('/assignments');
+                const tbody = document.getElementById('assignmentsTableBody');
+                tbody.innerHTML = '';
+                if (assignments.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No assignments found.</td></tr>';
+                    return;
+                }
+                assignments.forEach(a => {
+                    const row = `<tr>
+                        <td>${a.id}</td>
+                        <td>${a.evaluator_name}</td>
+                        <td>${a.participant_name}</td>
+                        <td>${a.tech_name}</td>
+                        <td>Round ${a.round_number}</td>
+                        <td>
+                            <span style="padding:0.25rem 0.5rem; background:${a.status === 'Completed' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'}; color:${a.status === 'Completed' ? '#10b981' : '#ef4444'}; border-radius:4px; font-size:0.85rem;">
+                                ${a.status}
+                            </span>
+                        </td>
+                    </tr>`;
+                    tbody.innerHTML += row;
+                });
+            } catch (err) {
+                console.error("Failed to load assignments", err);
+            }
+        }
+
+        document.getElementById('createAssignmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                evaluator_id: parseInt(document.getElementById('assignEvaluator').value),
+                participant_id: parseInt(document.getElementById('assignParticipant').value),
+                technology_id: parseInt(document.getElementById('assignTech').value),
+                round_number: parseInt(document.getElementById('assignRound').value)
+            };
+            try {
+                await apiPost('/assignments', payload);
+                alert("Assignment created successfully");
+                document.getElementById('createAssignmentForm').reset();
+                loadAssignments();
+            } catch (err) {
+                alert("Error creating assignment");
+                console.error(err);
+            }
+        });
+
+        loadFormData().then(loadAssignments);
+    </script>
+</body>
+</html>

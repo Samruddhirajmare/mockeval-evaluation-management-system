@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Admin Dashboard - MockEval Platform">
+    <title>MockEval - Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        .stat-card { position: relative; overflow: hidden; transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-4px); }
+        .stat-card .stat-icon {
+            position: absolute; top: 1rem; right: 1rem;
+            font-size: 2rem; opacity: 0.15;
+        }
+        .stat-label { color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .stat-value { background: linear-gradient(135deg, #6366f1, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 2rem; }
+        .action-card {
+            background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius);
+            border: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: all 0.2s;
+            text-align: center;
+        }
+        .action-card:hover { border-color: var(--primary); background: rgba(99,102,241,0.05); }
+        .action-card .action-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        .action-card .action-label { font-weight: 600; }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <h2>MockEval</h2>
+        <a href="dashboard.html" class="nav-link active">📊 Dashboard</a>
+        <a href="batches.html" class="nav-link">📦 Batches</a>
+        <a href="technologies.html" class="nav-link">💻 Technologies</a>
+        <a href="users.html" class="nav-link">👥 Users</a>
+        <a href="participants.html" class="nav-link">🎓 Participants</a>
+        <a href="assignments.html" class="nav-link">📋 Assignments</a>
+        <a href="reports.html" class="nav-link">📈 Reports</a>
+        <div style="flex:1"></div>
+        <a class="nav-link" onclick="logout()" style="cursor:pointer">🚪 Logout</a>
+    </nav>
+
+    <!-- Main content -->
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h1>Admin Dashboard</h1>
+                <p style="color:var(--text-muted); margin-top: 0.25rem;">Overview of your evaluation platform</p>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-icon">📦</span>
+                <div class="stat-label">Total Batches</div>
+                <div class="stat-value" id="statBatches">0</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">💻</span>
+                <div class="stat-label">Technologies</div>
+                <div class="stat-value" id="statTechs">0</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">🎓</span>
+                <div class="stat-label">Participants</div>
+                <div class="stat-value" id="statParticipants">0</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">👥</span>
+                <div class="stat-label">Evaluators</div>
+                <div class="stat-value" id="statEvaluators">0</div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <h2 style="margin-top:2rem; margin-bottom:1rem;">Quick Actions</h2>
+        <div class="quick-actions">
+            <a href="batches.html" class="action-card"><div class="action-icon">➕</div><div class="action-label">Add Batch</div></a>
+            <a href="technologies.html" class="action-card"><div class="action-icon">🛠️</div><div class="action-label">Add Technology</div></a>
+            <a href="participants.html" class="action-card"><div class="action-icon">🎓</div><div class="action-label">Add Participant</div></a>
+            <a href="assignments.html" class="action-card"><div class="action-icon">📋</div><div class="action-label">Create Assignment</div></a>
+            <a href="reports.html" class="action-card"><div class="action-icon">📈</div><div class="action-label">View Reports</div></a>
+        </div>
+    </main>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+        checkAuth('Admin');
+
+        async function loadStats() {
+            try {
+                const [batches, techs, participants, users] = await Promise.all([
+                    apiGet('/batches'),
+                    apiGet('/technologies'),
+                    apiGet('/participants'),
+                    apiGet('/users')
+                ]);
+                document.getElementById('statBatches').textContent = batches.length;
+                document.getElementById('statTechs').textContent = techs.length;
+                document.getElementById('statParticipants').textContent = participants.length;
+                document.getElementById('statEvaluators').textContent = users.filter(u => u.role === 'Evaluator').length;
+            } catch (e) {
+                console.error('Failed to load stats:', e);
+            }
+        }
+        loadStats();
+    </script>
+</body>
+</html>

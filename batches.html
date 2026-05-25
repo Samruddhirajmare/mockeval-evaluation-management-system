@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockEval - Batches</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        .form-container { background: var(--bg-card); padding: 2rem; border-radius: var(--radius); margin-bottom: 2rem; border: 1px solid rgba(255,255,255,0.05); }
+        .form-title { margin-bottom: 1.5rem; color: var(--text-main); font-size: 1.25rem; }
+    </style>
+</head>
+<body>
+    <nav class="sidebar">
+        <h2>MockEval</h2>
+        <a href="dashboard.html" class="nav-link">📊 Dashboard</a>
+        <a href="batches.html" class="nav-link active">📦 Batches</a>
+        <a href="technologies.html" class="nav-link">💻 Technologies</a>
+        <a href="users.html" class="nav-link">👥 Users</a>
+        <a href="participants.html" class="nav-link">🎓 Participants</a>
+        <a href="assignments.html" class="nav-link">📋 Assignments</a>
+        <a href="reports.html" class="nav-link">📈 Reports</a>
+        <div style="flex:1"></div>
+        <a class="nav-link" onclick="logout()" style="cursor:pointer">🚪 Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h1>Manage Batches</h1>
+                <p style="color:var(--text-muted); margin-top: 0.25rem;">Create and view evaluation batches</p>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <h2 class="form-title">Create New Batch</h2>
+            <form id="createBatchForm" style="display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 1rem; align-items: end;">
+                <div>
+                    <label>Batch Name</label>
+                    <input type="text" id="batchName" placeholder="e.g. Java Batch 1" required style="margin-bottom:0">
+                </div>
+                <div>
+                    <label>Start Date</label>
+                    <input type="date" id="startDate" required style="margin-bottom:0">
+                </div>
+                <div>
+                    <label>End Date</label>
+                    <input type="date" id="endDate" required style="margin-bottom:0">
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-bottom:0; height: 42px;">Create</button>
+            </form>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                    </tr>
+                </thead>
+                <tbody id="batchesTableBody">
+                    <!-- Rows will be populated here -->
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+        checkAuth('Admin');
+
+        async function loadBatches() {
+            try {
+                const batches = await apiGet('/batches');
+                const tbody = document.getElementById('batchesTableBody');
+                tbody.innerHTML = '';
+                if (batches.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No batches found.</td></tr>';
+                    return;
+                }
+                batches.forEach(b => {
+                    const row = `<tr>
+                        <td>${b.id}</td>
+                        <td>${b.name}</td>
+                        <td>${new Date(b.start_date).toLocaleDateString()}</td>
+                        <td>${new Date(b.end_date).toLocaleDateString()}</td>
+                    </tr>`;
+                    tbody.innerHTML += row;
+                });
+            } catch (err) {
+                console.error("Failed to load batches", err);
+            }
+        }
+
+        document.getElementById('createBatchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById('batchName').value,
+                start_date: document.getElementById('startDate').value,
+                end_date: document.getElementById('endDate').value
+            };
+            try {
+                await apiPost('/batches', payload);
+                alert("Batch created successfully");
+                document.getElementById('createBatchForm').reset();
+                loadBatches();
+            } catch (err) {
+                alert("Error creating batch");
+                console.error(err);
+            }
+        });
+
+        loadBatches();
+    </script>
+</body>
+</html>

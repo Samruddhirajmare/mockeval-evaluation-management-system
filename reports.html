@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockEval - Reports</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/style.css">
+    <style>
+        .form-container { background: var(--bg-card); padding: 2rem; border-radius: var(--radius); margin-bottom: 2rem; border: 1px solid rgba(255,255,255,0.05); }
+        .form-title { margin-bottom: 1.5rem; color: var(--text-main); font-size: 1.25rem; }
+        .tabs { display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem; }
+        .tab-btn { background: none; border: none; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; padding: 0.5rem 1rem; border-radius: var(--radius); transition: all 0.2s; }
+        .tab-btn.active, .tab-btn:hover { background: rgba(99, 102, 241, 0.1); color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+    <nav class="sidebar">
+        <h2>MockEval</h2>
+        <a href="dashboard.html" class="nav-link">📊 Dashboard</a>
+        <a href="batches.html" class="nav-link">📦 Batches</a>
+        <a href="technologies.html" class="nav-link">💻 Technologies</a>
+        <a href="users.html" class="nav-link">👥 Users</a>
+        <a href="participants.html" class="nav-link">🎓 Participants</a>
+        <a href="assignments.html" class="nav-link">📋 Assignments</a>
+        <a href="reports.html" class="nav-link active">📈 Reports</a>
+        <div style="flex:1"></div>
+        <a class="nav-link" onclick="logout()" style="cursor:pointer">🚪 Logout</a>
+    </nav>
+
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h1>Evaluation Reports</h1>
+                <p style="color:var(--text-muted); margin-top: 0.25rem;">View batch performance and technology averages</p>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('batch')">Batch Reports</button>
+                <button class="tab-btn" onclick="switchTab('tech')">Technology Averages</button>
+            </div>
+
+            <!-- Batch Report Tab -->
+            <div id="tab-batch" class="tab-content active">
+                <div style="display:flex; gap:1rem; align-items:flex-end; max-width: 500px; margin-bottom: 1.5rem;">
+                    <div style="flex:1">
+                        <label>Select Batch</label>
+                        <select id="reportBatchSelect" style="margin-bottom:0;"></select>
+                    </div>
+                    <button class="btn btn-primary" onclick="loadBatchReport()" style="height:42px;">View Report</button>
+                    <button class="btn" style="height:42px; background:var(--bg-lighter); color:white; border:1px solid rgba(255,255,255,0.1);" onclick="exportTableToCSV('batchReportTable', 'batch_report.csv')">Export CSV</button>
+                </div>
+                <div class="table-container">
+                    <table id="batchReportTable">
+                        <thead>
+                            <tr>
+                                <th>Participant</th>
+                                <th>Technology</th>
+                                <th>Round</th>
+                                <th>Score</th>
+                                <th>Comments</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batchReportBody">
+                            <tr><td colspan="5" style="text-align:center;">Select a batch to view results.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tech Average Tab -->
+            <div id="tab-tech" class="tab-content">
+                <div style="display:flex; gap:1rem; margin-bottom: 1.5rem;">
+                    <button class="btn btn-primary" onclick="loadTechReport()">Refresh Technology Averages</button>
+                    <button class="btn" style="background:var(--bg-lighter); color:white; border:1px solid rgba(255,255,255,0.1);" onclick="exportTableToCSV('techReportTable', 'technology_averages.csv')">Export CSV</button>
+                </div>
+                <div class="table-container">
+                    <table id="techReportTable">
+                        <thead>
+                            <tr>
+                                <th>Technology</th>
+                                <th>Round</th>
+                                <th>Average Score</th>
+                            </tr>
+                        </thead>
+                        <tbody id="techReportBody">
+                            <tr><td colspan="3" style="text-align:center;">Click refresh to load averages.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+        checkAuth('Admin');
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+
+            if (tabId === 'tech') loadTechReport();
+        }
+
+        async function init() {
+            try {
+                const batches = await apiGet('/batches');
+                const sel = document.getElementById('reportBatchSelect');
+                sel.innerHTML = '<option value="">-- Select Batch --</option>';
+                batches.forEach(b => {
+                    sel.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+                });
+            } catch (err) {
+                console.error("Failed to load batches", err);
+            }
+        }
+
+        async function loadBatchReport() {
+            const batchId = document.getElementById('reportBatchSelect').value;
+            if (!batchId) return alert('Please select a batch');
+            try {
+                const data = await apiGet(`/reports/batch/${batchId}`);
+                const tbody = document.getElementById('batchReportBody');
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No evaluations found for this batch.</td></tr>';
+                    return;
+                }
+                data.forEach(r => {
+                    tbody.innerHTML += `<tr>
+                        <td>${r.participant}</td>
+                        <td>${r.technology}</td>
+                        <td>Round ${r.round_number}</td>
+                        <td><strong style="color:var(--primary)">${r.score}/10</strong></td>
+                        <td>${r.comments || '-'}</td>
+                    </tr>`;
+                });
+            } catch (err) {
+                console.error("Failed to load batch report", err);
+                alert("Error loading report");
+            }
+        }
+
+        async function loadTechReport() {
+            try {
+                const data = await apiGet('/reports/tech-avg');
+                const tbody = document.getElementById('techReportBody');
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">No average data found.</td></tr>';
+                    return;
+                }
+                data.forEach(r => {
+                    // Provide 2 decimal precision for averages
+                    const avg = parseFloat(r.avg_score).toFixed(2);
+                    tbody.innerHTML += `<tr>
+                        <td>${r.technology}</td>
+                        <td>Round ${r.round_number}</td>
+                        <td><strong style="color:var(--accent)">${avg}/10</strong></td>
+                    </tr>`;
+                });
+            } catch (err) {
+                console.error("Failed to load tech report", err);
+                alert("Error loading technology averages");
+            }
+        }
+
+        function exportTableToCSV(tableId, filename) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            let csv = [];
+            let rows = table.querySelectorAll("tr");
+            
+            for (let i = 0; i < rows.length; i++) {
+                let row = [], cols = rows[i].querySelectorAll("td, th");
+                // Skip the "No data" placeholder row if present
+                if (cols.length === 1 && cols[0].colSpan > 1) continue; 
+                for (let j = 0; j < cols.length; j++) {
+                    let text = cols[j].innerText.replace(/"/g, '""');
+                    row.push('"' + text + '"');
+                }
+                csv.push(row.join(","));
+            }
+            
+            // Check if only header exists
+            if(csv.length <= 1) {
+                alert("No data to export!");
+                return;
+            }
+
+            let csvFile = new Blob([csv.join("\n")], {type: "text/csv"});
+            let downloadLink = document.createElement("a");
+            downloadLink.download = filename;
+            downloadLink.href = window.URL.createObjectURL(csvFile);
+            downloadLink.style.display = "none";
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+        }
+
+        init();
+    </script>
+</body>
+</html>
